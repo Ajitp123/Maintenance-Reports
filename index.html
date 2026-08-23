@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maintenance Reports</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f3460">
+  <meta name="description" content="Year-wise maintenance payment tracker">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1050px;
+      margin: 0 auto;
+      background: #16213e;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      overflow: hidden;
+    }
+    header {
+      background: linear-gradient(135deg, #0f3460, #1a1a2e);
+      padding: 24px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      border-bottom: 3px solid #e94560;
+    }
+    header h1 {
+      font-size: 1.6rem;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+    header h1 span { color: #e94560; }
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .btn-pdf { background: #e94560; color: white; }
+    .btn-pdf:hover { background: #c73a52; transform: translateY(-1px); }
+    .btn-reset {
+      background: transparent;
+      color: #aaa;
+      border: 1px solid #555;
+    }
+    .btn-reset:hover { border-color: #e94560; color: #e94560; }
+    .btn-pwd {
+      background: transparent;
+      color: #7fdbff;
+      border: 1px solid #7fdbff;
+    }
+    .btn-pwd:hover { background: #7fdbff; color: #0f3460; }
+    .btn-backup {
+      background: transparent;
+      color: #4ecca3;
+      border: 1px solid #4ecca3;
+    }
+    .btn-backup:hover { background: #4ecca3; color: #0f3460; }
+    .btn-restore {
+      background: transparent;
+      color: #f0a500;
+      border: 1px solid #f0a500;
+    }
+    .btn-restore:hover { background: #f0a500; color: #0f3460; }
+    select.year-select {
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: 1px solid #0f3460;
+      background: #0f3460;
+      color: #fff;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    select.year-select:focus { outline: none; border-color: #e94560; }
+    .table-wrap { overflow-x: auto; padding: 16px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+    }
+    thead th {
+      background: #0f3460;
+      color: #fff;
+      padding: 14px 12px;
+      text-align: center;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      border: 1px solid #1a1a2e;
+    }
+    tbody td {
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid #0f3460;
+      font-size: 0.95rem;
+    }
+    tbody tr:nth-child(even) { background: #1a1a2e; }
+    tbody tr:nth-child(odd) { background: #16213e; }
+    tbody tr:hover { background: #1f2b4a; }
+    input, select {
+      width: 100%;
+      padding: 8px 6px;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      background: #0f3460;
+      color: #fff;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #e94560;
+      box-shadow: 0 0 0 2px rgba(233,69,96,0.3);
+    }
+    input[type="date"] { color-scheme: dark; min-width: 140px; }
+    .amount-cell { color: #4ecca3; font-weight: 600; }
+    .sr-cell { color: #7fdbff; font-weight: 600; }
+    .month-cell { color: #ccc; font-weight: 600; letter-spacing: 1px; }
+    .total-row { background: #0f3460 !important; font-weight: 700; }
+    .total-row td { color: #4ecca3; font-size: 1.05rem; }
+    footer {
+      padding: 16px 28px;
+      text-align: center;
+      color: #666;
+      font-size: 0.8rem;
+      border-top: 1px solid #0f3460;
+    }
+    .actions-col { width: 70px; }
+    .btn-del {
+      background: transparent;
+      color: #e94560;
+      border: 1px solid #e94560;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+    }
+    .btn-del:hover { background: #e94560; color: white; }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: #16213e;
+      padding: 28px;
+      border-radius: 12px;
+      border: 2px solid #e94560;
+      width: 90%;
+      max-width: 380px;
+      text-align: center;
+    }
+    .modal h3 { margin-bottom: 8px; color: #fff; }
+    .modal .sub { color: #aaa; font-size: 0.85rem; margin-bottom: 16px; }
+    .modal input { margin-bottom: 12px; padding: 12px; font-size: 1rem; }
+    .modal label {
+      display: block;
+      text-align: left;
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 4px;
+      margin-top: 4px;
+    }
+    .modal .modal-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+    .modal .btn-ok { background: #e94560; color: white; }
+    .modal .btn-cancel { background: #333; color: #ccc; }
+    .error-msg {
+      color: #e94560;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      display: none;
+    }
+    .success-msg {
+      color: #4ecca3;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      display: none;
+    }
+    @media (max-width: 600px) {
+      header h1 { font-size: 1.2rem; }
+      button { padding: 8px 12px; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>MAINTENANCE <span>REPORTS</span></h1>
+        <p style="margin-top:4px; font-size:0.8rem; color:#8899aa; letter-spacing:0.5px;">Created by Ajeet Parmar</p>
+      </div>
+      <div class="btn-group">
+        <select class="year-select" id="yearFilter" onchange="onYearChange()"></select>
+        <button class="btn-pdf" onclick="openPdfModal()">📄 Export PDF</button>
+        <button class="btn-backup" onclick="backupData()">💾 Backup</button>
+        <button class="btn-restore" onclick="document.getElementById('restoreFile').click()">📂 Restore</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="restoreData(event)">
+        <button class="btn-pwd" onclick="openSetPassword()">🔒 Set Password</button>
+        <button class="btn-reset" onclick="requestReset()">Reset</button>
+      </div>
+    </header>
+
+    <div class="table-wrap">
+      <table id="reportTable">
+        <thead>
+          <tr>
+            <th>SR.NO</th>
+            <th>PAID DATE</th>
+            <th>MONTH</th>
+            <th>AMOUNT</th>
+            <th>STATUS</th>
+            <th>TOTAL</th>
+            <th class="actions-col">Action</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+        <tfoot>
+          <tr class="total-row">
+            <td colspan="3">GRAND TOTAL</td>
+            <td id="grandTotal">0</td>
+            <td colspan="3"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <footer>
+      Maintenance Reports • Created by Ajeet Parmar • Serial 1–12 per year
+    </footer>
+  </div>
+
+  <!-- Delete Password Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal">
+      <h3>🔒 Security Password</h3>
+      <p class="sub">Delete karne ke liye password daalein</p>
+      <div class="error-msg" id="delPwdError">Galat password!</div>
+      <input type="password" id="delPwdInput" placeholder="Password" autocomplete="off">
+      <div class="modal-btns">
+        <button class="btn-ok" onclick="confirmDelete()">OK</button>
+        <button class="btn-cancel" onclick="closeDeleteModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PDF Export Year Select Modal -->
+  <div class="modal-overlay" id="pdfModal">
+    <div class="modal" style="max-width:400px;">
+      <h3>📄 Export PDF</h3>
+      <p class="sub">Ek ya multiple years select karo</p>
+      <div style="display:flex; gap:8px; margin-bottom:10px; justify-content:center;">
+        <button type="button" onclick="pdfSelectAll()" style="padding:6px 12px; font-size:0.8rem; background:#0f3460; color:#4ecca3; border:1px solid #4ecca3; border-radius:4px; cursor:pointer;">Select All</button>
+        <button type="button" onclick="pdfSelectNone()" style="padding:6px 12px; font-size:0.8rem; background:#0f3460; color:#aaa; border:1px solid #555; border-radius:4px; cursor:pointer;">Clear</button>
+      </div>
+      <div id="pdfYearChecks" style="max-height:220px; overflow-y:auto; text-align:left; padding:8px 12px; background:#0f3460; border-radius:8px; margin-bottom:16px;"></div>
+      <div class="modal-btns">
+        <button class="btn-ok" onclick="doExportPDF()">Export</button>
+        <button class="btn-cancel" onclick="closePdfModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Set Password Modal -->
+  <div class="modal-overlay" id="setPwdModal">
+    <div class="modal">
+      <h3>🔒 Set / Change Password</h3>
+      <p class="sub" id="setPwdSub">Naya password set karein</p>
+      <div class="error-msg" id="setPwdError"></div>
+      <div class="success-msg" id="setPwdSuccess">Password successfully set!</div>
+      <div id="oldPwdSection" style="display:none;">
+        <label>Current Password</label>
+        <input type="password" id="oldPwdInput" placeholder="Current password" autocomplete="off">
+      </div>
+      <label>New Password</label>
+      <input type="password" id="newPwdInput" placeholder="New password" autocomplete="off">
+      <label>Confirm New Password</label>
+      <input type="password" id="confirmPwdInput" placeholder="Confirm password" autocomplete="off">
+      <div class="modal-btns">
+        <button class="btn-ok" onclick="saveNewPassword()">Save</button>
+        <button class="btn-cancel" onclick="closeSetPwdModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+
+    function makeYearData(year) {
+      return MONTHS.map((m, i) => ({
+        sr: i + 1,
+        date: "",
+        month: m,
+        amount: "",
+        status: "PENDING",
+        year: year
+      }));
+    }
+
+    const sample2026 = [
+      { sr: 1, date: "2026-02-20", month: "JAN", amount: 670, status: "PAID", year: 2026 },
+      { sr: 2, date: "2026-03-12", month: "FEB", amount: 670, status: "PAID", year: 2026 },
+      { sr: 3, date: "2026-04-16", month: "MAR", amount: 670, status: "PAID", year: 2026 },
+      { sr: 4, date: "2026-05-15", month: "APR", amount: 670, status: "PAID", year: 2026 },
+      { sr: 5, date: "2026-06-10", month: "MAY", amount: 670, status: "PAID", year: 2026 },
+      { sr: 6, date: "2026-07-04", month: "JUN", amount: 670, status: "PAID", year: 2026 },
+      { sr: 7, date: "2026-07-23", month: "JUL", amount: 670, status: "PAID", year: 2026 },
+      { sr: 8, date: "2026-08-16", month: "AUG", amount: 670, status: "PAID", year: 2026 },
+      { sr: 9, date: "", month: "SEP", amount: "", status: "PENDING", year: 2026 },
+      { sr: 10, date: "", month: "OCT", amount: "", status: "PENDING", year: 2026 },
+      { sr: 11, date: "", month: "NOV", amount: "", status: "PENDING", year: 2026 },
+      { sr: 12, date: "", month: "DEC", amount: "", status: "PENDING", year: 2026 }
+    ];
+
+    // { "2026": [12 rows], "2027": [12 rows], ... }
+    let allYearsData = JSON.parse(localStorage.getItem("maintenanceYearsData")) || null;
+    if (!allYearsData) {
+      allYearsData = { "2026": JSON.parse(JSON.stringify(sample2026)) };
+    }
+
+    let currentYear = parseInt(localStorage.getItem("maintenanceCurrentYear")) || 2026;
+    let pendingDeleteIdx = null;
+    let pendingAction = null; // "delete" | "reset"
+
+    function getPassword() {
+      return localStorage.getItem("maintenancePwd") || "1234";
+    }
+    function setPassword(pwd) {
+      localStorage.setItem("maintenancePwd", pwd);
+    }
+
+    function save() {
+      localStorage.setItem("maintenanceYearsData", JSON.stringify(allYearsData));
+      localStorage.setItem("maintenanceCurrentYear", currentYear);
+      ensureNextYears();
+    }
+
+    function getYearRows() {
+      if (!allYearsData[currentYear]) {
+        allYearsData[currentYear] = makeYearData(currentYear);
+      }
+      // Always keep exactly 12 months, serial 1-12
+      const rows = allYearsData[currentYear];
+      while (rows.length < 12) {
+        const i = rows.length;
+        rows.push({ sr: i + 1, date: "", month: MONTHS[i], amount: "", status: "PENDING", year: currentYear });
+      }
+      rows.forEach((r, i) => {
+        r.sr = i + 1;
+        r.month = MONTHS[i];
+        r.year = currentYear;
+      });
+      return rows.slice(0, 12);
+    }
+
+    function ensureNextYears() {
+      const years = Object.keys(allYearsData).map(Number).sort((a, b) => a - b);
+      years.forEach(y => {
+        const rows = allYearsData[y] || [];
+        if (rows.length >= 12) {
+          const next = y + 1;
+          if (!allYearsData[next]) {
+            allYearsData[next] = makeYearData(next);
+          }
+        }
+      });
+      localStorage.setItem("maintenanceYearsData", JSON.stringify(allYearsData));
+    }
+
+    function updateYearDropdown() {
+      ensureNextYears();
+      const years = Object.keys(allYearsData).map(Number).sort((a, b) => a - b);
+      if (years.length === 0) {
+        allYearsData[2026] = makeYearData(2026);
+        years.push(2026);
+      }
+      const sel = document.getElementById("yearFilter");
+      sel.innerHTML = "";
+      years.forEach(y => {
+        const opt = document.createElement("option");
+        opt.value = y;
+        opt.textContent = y;
+        sel.appendChild(opt);
+      });
+      if (!years.includes(currentYear)) {
+        currentYear = years[years.length - 1];
+      }
+      sel.value = currentYear;
+    }
+
+    function onYearChange() {
+      currentYear = parseInt(document.getElementById("yearFilter").value);
+      localStorage.setItem("maintenanceCurrentYear", currentYear);
+      render();
+    }
+
+    function render() {
+      updateYearDropdown();
+      const rows = getYearRows();
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+      let runningTotal = 0;
+
+      rows.forEach((row, idx) => {
+        const amt = parseFloat(row.amount) || 0;
+        if (row.status === "PAID") runningTotal += amt;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="sr-cell">${row.sr}</td>
+          <td>
+            <input type="date" value="${row.date || ""}"
+                   onchange="updateField(${idx}, 'date', this.value)">
+          </td>
+          <td class="month-cell">${row.month}</td>
+          <td>
+            <input type="number" value="${row.amount}" placeholder="0"
+                   onchange="updateField(${idx}, 'amount', this.value)" class="amount-cell">
+          </td>
+          <td>
+            <select onchange="updateField(${idx}, 'status', this.value)">
+              <option value="PAID" ${row.status === "PAID" ? "selected" : ""}>PAID</option>
+              <option value="PENDING" ${row.status === "PENDING" ? "selected" : ""}>PENDING</option>
+            </select>
+          </td>
+          <td class="amount-cell">${row.status === "PAID" ? amt : ""}</td>
+          <td><button class="btn-del" onclick="requestDelete(${idx})">✕</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("grandTotal").textContent = runningTotal.toLocaleString();
+    }
+
+    function updateField(idx, field, value) {
+      const rows = getYearRows();
+      rows[idx][field] = value;
+      if (field === "amount") rows[idx].amount = value === "" ? "" : Number(value);
+      save();
+      render();
+    }
+
+    function requestDelete(idx) {
+      pendingAction = "delete";
+      pendingDeleteIdx = idx;
+      document.getElementById("delPwdInput").value = "";
+      document.getElementById("delPwdError").style.display = "none";
+      document.querySelector("#deleteModal h3").textContent = "🔒 Security Password";
+      document.querySelector("#deleteModal .sub").textContent = "Delete karne ke liye password daalein";
+      document.getElementById("deleteModal").classList.add("show");
+      setTimeout(() => document.getElementById("delPwdInput").focus(), 100);
+    }
+
+    function closeDeleteModal() {
+      document.getElementById("deleteModal").classList.remove("show");
+      pendingDeleteIdx = null;
+      pendingAction = null;
+    }
+
+    function confirmDelete() {
+      const pwd = document.getElementById("delPwdInput").value;
+      if (pwd === getPassword()) {
+        if (pendingAction === "delete" && pendingDeleteIdx !== null) {
+          const rows = getYearRows();
+          rows[pendingDeleteIdx].date = "";
+          rows[pendingDeleteIdx].amount = "";
+          rows[pendingDeleteIdx].status = "PENDING";
+          save();
+          render();
+        } else if (pendingAction === "reset") {
+          closeDeleteModal();
+          resetData();
+          return;
+        }
+        closeDeleteModal();
+      } else {
+        document.getElementById("delPwdError").style.display = "block";
+        document.getElementById("delPwdInput").value = "";
+        document.getElementById("delPwdInput").focus();
+      }
+    }
+
+    document.getElementById("delPwdInput").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") confirmDelete();
+    });
+
+    function openSetPassword() {
+      document.getElementById("setPwdError").style.display = "none";
+      document.getElementById("setPwdSuccess").style.display = "none";
+      document.getElementById("oldPwdInput").value = "";
+      document.getElementById("newPwdInput").value = "";
+      document.getElementById("confirmPwdInput").value = "";
+      const hasCustom = localStorage.getItem("maintenancePwd");
+      if (hasCustom) {
+        document.getElementById("oldPwdSection").style.display = "block";
+        document.getElementById("setPwdSub").textContent = "Password change karne ke liye current password daalein";
+      } else {
+        document.getElementById("oldPwdSection").style.display = "none";
+        document.getElementById("setPwdSub").textContent = "Pehli baar naya password set karein (default: 1234)";
+      }
+      document.getElementById("setPwdModal").classList.add("show");
+      setTimeout(() => {
+        (hasCustom ? document.getElementById("oldPwdInput") : document.getElementById("newPwdInput")).focus();
+      }, 100);
+    }
+
+    function closeSetPwdModal() {
+      document.getElementById("setPwdModal").classList.remove("show");
+    }
+
+    function saveNewPassword() {
+      const oldPwd = document.getElementById("oldPwdInput").value;
+      const newPwd = document.getElementById("newPwdInput").value;
+      const confirmPwd = document.getElementById("confirmPwdInput").value;
+      const err = document.getElementById("setPwdError");
+      const success = document.getElementById("setPwdSuccess");
+      err.style.display = "none";
+      success.style.display = "none";
+
+      const hasCustom = localStorage.getItem("maintenancePwd");
+      if (hasCustom && oldPwd !== getPassword()) {
+        err.textContent = "Current password galat hai!";
+        err.style.display = "block";
+        return;
+      }
+      if (!newPwd || newPwd.length < 4) {
+        err.textContent = "Password kam se kam 4 characters ka hona chahiye!";
+        err.style.display = "block";
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        err.textContent = "New password aur Confirm password match nahi kar rahe!";
+        err.style.display = "block";
+        return;
+      }
+      setPassword(newPwd);
+      success.style.display = "block";
+      setTimeout(closeSetPwdModal, 1200);
+    }
+
+    function requestReset() {
+      pendingAction = "reset";
+      pendingDeleteIdx = null;
+      document.getElementById("delPwdInput").value = "";
+      document.getElementById("delPwdError").style.display = "none";
+      // Update modal text for reset
+      document.querySelector("#deleteModal h3").textContent = "🔒 Security Password";
+      document.querySelector("#deleteModal .sub").textContent = "Reset karne ke liye password daalein";
+      document.getElementById("deleteModal").classList.add("show");
+      setTimeout(() => document.getElementById("delPwdInput").focus(), 100);
+    }
+
+    function resetData() {
+      if (confirm("Sirf current year (" + currentYear + ") reset karein?\nSaara data is year ka clear ho jayega.")) {
+        allYearsData[currentYear] = currentYear === 2026
+          ? JSON.parse(JSON.stringify(sample2026))
+          : makeYearData(currentYear);
+        save();
+        render();
+      }
+    }
+
+    function openPdfModal() {
+      const box = document.getElementById("pdfYearChecks");
+      box.innerHTML = "";
+      const years = Object.keys(allYearsData).map(Number).sort((a, b) => a - b);
+      years.forEach(y => {
+        const id = "pdfY_" + y;
+        const label = document.createElement("label");
+        label.style.cssText = "display:flex; align-items:center; gap:10px; padding:8px 4px; cursor:pointer; color:#fff; font-size:1rem;";
+        label.innerHTML = '<input type="checkbox" id="' + id + '" value="' + y + '" ' +
+          (y === currentYear ? "checked" : "") +
+          ' style="width:18px; height:18px; accent-color:#e94560;"> <span>' + y + '</span>';
+        box.appendChild(label);
+      });
+      document.getElementById("pdfModal").classList.add("show");
+    }
+
+    function pdfSelectAll() {
+      document.querySelectorAll("#pdfYearChecks input[type=checkbox]").forEach(c => c.checked = true);
+    }
+
+    function pdfSelectNone() {
+      document.querySelectorAll("#pdfYearChecks input[type=checkbox]").forEach(c => c.checked = false);
+    }
+
+    function closePdfModal() {
+      document.getElementById("pdfModal").classList.remove("show");
+    }
+
+    function doExportPDF() {
+      const checked = Array.from(document.querySelectorAll("#pdfYearChecks input[type=checkbox]:checked"))
+        .map(c => parseInt(c.value))
+        .sort((a, b) => a - b);
+      if (checked.length === 0) {
+        alert("Kam se kam 1 year select karo!");
+        return;
+      }
+      closePdfModal();
+      if (checked.length === 1) {
+        exportPDFYear(checked[0]);
+      } else {
+        exportPDFYears(checked);
+      }
+    }
+
+    function formatDisplayDate(isoDate) {
+      if (!isoDate) return "—";
+      const d = new Date(isoDate + "T00:00:00");
+      if (isNaN(d)) return isoDate;
+      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      return d.getDate() + "-" + months[d.getMonth()] + "-" + d.getFullYear();
+    }
+
+    function getRowsForYear(year) {
+      if (!allYearsData[year]) return makeYearData(year);
+      const rows = allYearsData[year];
+      const out = [];
+      for (let i = 0; i < 12; i++) {
+        const r = rows[i] || { date: "", amount: "", status: "PENDING" };
+        out.push({
+          sr: i + 1,
+          date: r.date || "",
+          month: MONTHS[i],
+          amount: r.amount !== undefined ? r.amount : "",
+          status: r.status || "PENDING",
+          year: year
+        });
+      }
+      return out;
+    }
+
+    function buildTableBody(rows) {
+      return rows.map(row => [
+        row.sr,
+        row.date ? formatDisplayDate(row.date) : "—",
+        row.month || "—",
+        row.amount !== "" ? row.amount : "—",
+        row.status,
+        row.status === "PAID" && row.amount !== "" ? row.amount : "—"
+      ]);
+    }
+
+    function paidTotalOf(rows) {
+      return rows
+        .filter(r => r.status === "PAID")
+        .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+    }
+
+    function addPageNumbers(doc) {
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(120);
+        doc.setFont("helvetica", "normal");
+        // bottom left — creator
+        doc.text("Created by Ajeet Parmar", 14, 287);
+        // bottom right — page number
+        doc.text("Page " + i + " of " + pageCount, 195, 287, { align: "right" });
+      }
+    }
+
+    function drawYearTable(doc, year, rows, startY) {
+      const body = buildTableBody(rows);
+      const paidTotal = paidTotalOf(rows);
+
+      doc.autoTable({
+        startY: startY,
+        head: [["SR.NO", "PAID DATE", "MONTH", "AMOUNT", "STATUS", "TOTAL"]],
+        body: body,
+        foot: [["", "", "GRAND TOTAL", paidTotal.toLocaleString(), "", ""]],
+        theme: "grid",
+        headStyles: {
+          fillColor: [15, 52, 96],
+          textColor: 255,
+          fontStyle: "bold",
+          halign: "center"
+        },
+        bodyStyles: { halign: "center", fontSize: 10 },
+        footStyles: {
+          fillColor: [15, 52, 96],
+          textColor: [78, 204, 163],
+          fontStyle: "bold",
+          halign: "center"
+        },
+        alternateRowStyles: { fillColor: [240, 248, 255] },
+        columnStyles: {
+          0: { cellWidth: 20 },
+          1: { cellWidth: 35 },
+          2: { cellWidth: 25 },
+          3: { cellWidth: 30 },
+          4: { cellWidth: 30 },
+          5: { cellWidth: 30 }
+        },
+        didParseCell: function(data) {
+          if (data.section === "body" && data.column.index === 4) {
+            if (data.cell.raw === "PAID") {
+              data.cell.styles.fillColor = [13, 115, 119];
+              data.cell.styles.textColor = 255;
+            } else if (data.cell.raw === "PENDING") {
+              data.cell.styles.fillColor = [233, 69, 96];
+              data.cell.styles.textColor = 255;
+            }
+          }
+        },
+        margin: { left: 14, right: 14 }
+      });
+      return doc.lastAutoTable.finalY;
+    }
+
+    function exportPDFYear(year) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const rows = getRowsForYear(year);
+
+      doc.setFontSize(18);
+      doc.setTextColor(15, 52, 96);
+      doc.setFont("helvetica", "bold");
+      doc.text("MAINTENANCE REPORTS", 105, 18, { align: "center" });
+
+      doc.setFontSize(12);
+      doc.setTextColor(80);
+      doc.setFont("helvetica", "normal");
+      doc.text("Year: " + year, 105, 26, { align: "center" });
+
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      doc.text("Generated on: " + new Date().toLocaleDateString("en-IN"), 105, 32, { align: "center" });
+
+      drawYearTable(doc, year, rows, 38);
+
+      const finalY = doc.lastAutoTable.finalY + 10;
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      doc.text("Maintenance Reports — Year " + year, 105, finalY, { align: "center" });
+      doc.setFontSize(8);
+      doc.setTextColor(100);
+      doc.text("Created by Ajeet Parmar", 105, finalY + 6, { align: "center" });
+
+      addPageNumbers(doc);
+      doc.save("Maintenance_Reports_" + year + ".pdf");
+    }
+
+    function exportPDFYears(years) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+      years.forEach((year, idx) => {
+        if (idx > 0) doc.addPage();
+
+        const rows = getRowsForYear(year);
+
+        doc.setFontSize(18);
+        doc.setTextColor(15, 52, 96);
+        doc.setFont("helvetica", "bold");
+        doc.text("MAINTENANCE REPORTS", 105, 18, { align: "center" });
+
+        doc.setFontSize(12);
+        doc.setTextColor(80);
+        doc.setFont("helvetica", "normal");
+        doc.text("Year: " + year, 105, 26, { align: "center" });
+
+        doc.setFontSize(9);
+        doc.setTextColor(120);
+        doc.text("Generated on: " + new Date().toLocaleDateString("en-IN"), 105, 32, { align: "center" });
+
+        drawYearTable(doc, year, rows, 38);
+
+        const finalY = doc.lastAutoTable.finalY + 10;
+        doc.setFontSize(9);
+        doc.setTextColor(120);
+        doc.text("Maintenance Reports — Year " + year, 105, finalY, { align: "center" });
+        doc.setFontSize(8);
+        doc.setTextColor(100);
+        doc.text("Created by Ajeet Parmar", 105, finalY + 6, { align: "center" });
+      });
+
+      addPageNumbers(doc);
+      const name = years.length === Object.keys(allYearsData).length
+        ? "Maintenance_Reports_All_Years.pdf"
+        : "Maintenance_Reports_" + years.join("_") + ".pdf";
+      doc.save(name);
+    }
+
+    function exportPDFAllYears() {
+      const years = Object.keys(allYearsData).map(Number).sort((a, b) => a - b);
+      exportPDFYears(years);
+    }
+
+    // ========== BACKUP / RESTORE ==========
+    function backupData() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        currentYear: currentYear,
+        data: allYearsData,
+        // password is NOT included for security
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Maintenance_Backup_" + new Date().toISOString().slice(0, 10) + ".json";
+      a.click();
+      URL.revokeObjectURL(url);
+      alert("Backup download ho gaya!\nFile safe rakh lo.");
+    }
+
+    function restoreData(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const payload = JSON.parse(e.target.result);
+          if (!payload.data || typeof payload.data !== "object") {
+            alert("Invalid backup file!");
+            return;
+          }
+          if (!confirm("Restore se current data replace ho jayega. Continue?")) {
+            event.target.value = "";
+            return;
+          }
+          allYearsData = payload.data;
+          if (payload.currentYear) {
+            currentYear = parseInt(payload.currentYear) || currentYear;
+          }
+          // Ensure years have proper structure
+          Object.keys(allYearsData).forEach(y => {
+            if (!Array.isArray(allYearsData[y])) allYearsData[y] = makeYearData(parseInt(y));
+          });
+          save();
+          render();
+          alert("Restore successful!");
+        } catch (err) {
+          alert("Backup file padhne mein error: " + err.message);
+        }
+        event.target.value = "";
+      };
+      reader.readAsText(file);
+    }
+
+    // Init
+    ensureNextYears();
+    render();
+  </script>
+</body>
+</html>
